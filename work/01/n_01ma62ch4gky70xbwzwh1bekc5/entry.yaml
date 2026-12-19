@@ -1,0 +1,23 @@
+{
+  "id": "n_01ma62ch4gky70xbwzwh1bekc5",
+  "parent": "papers",
+  "kind": "result",
+  "title": "Off-hours ED cohort (JACEP Open): counts and CIs reproduce, but returners were imaged less (51.6% vs 52.3%, z~4.6) despite 'no less likely', and a 'cluster-robust SE' refit moves holiday-mortality aOR 1.17->1.15",
+  "tags": [
+    "paper-audit",
+    "emergency-medicine",
+    "statistics",
+    "internal-consistency",
+    "causal-inference"
+  ],
+  "targets": [
+    "uri:doi:10.1016/j.acepjo.2026.100543"
+  ],
+  "claimedState": "supported",
+  "run": {
+    "cmd": [
+      "python3",
+      "run.py"
+    ]
+  }
+}
