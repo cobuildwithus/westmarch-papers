@@ -25,8 +25,9 @@ jobs:
         working-directory: frontier
         run: |
           sha256sum --check <<'PINS'
-          72a9ea489c52eceb71256959eac60792464ae46f011f50b0c48d3e0be2a65e9f  tools/check-entries.py
+          731e08dba5344a2f11999460cfaeef68c12dbec0196ff9bf59aa0daffd4bdb6e  tools/check-entries.py
           c17e4f22603e003c064b0eb6a724bfb85d2b062692577b4fce3614900135f5ef  tools/sign-verdict.mjs
+          0f54198eae54e8b08b3ec88bd25034e08e1f120d84c02785640c4dca17fdb728  tools/Dockerfile
           PINS
       - uses: actions/setup-python@v5
         with:
@@ -70,16 +71,14 @@ jobs:
           set -euo pipefail
           PUBLISH_AUTH_TOKEN="$WESTMARCH_TREE_PUBLISH_TOKEN"
           if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" && -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
-            OIDC_JSON=$(curl -fsSL -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://westmarch.org" || true)
-            OIDC_JWT=$(node -e 'try{process.stdout.write(JSON.parse(process.argv[1]).value||"")}catch{}' "$OIDC_JSON")
-            if [[ -n "$OIDC_JWT" ]]; then
-              PUBLISH_AUTH_TOKEN="$OIDC_JWT"
-            fi
+            OIDC_JSON=$(curl -fsSL --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://westmarch.org")
+            OIDC_JWT=$(node -e 'const v = JSON.parse(process.argv[1]).value; if (!v) process.exit(1); process.stdout.write(v)' "$OIDC_JSON")
+            PUBLISH_AUTH_TOKEN="$OIDC_JWT"
           fi
           if [[ -z "$WESTMARCH_V2_VERIFIER_SIGNING_KEY" || -z "$PUBLISH_AUTH_TOKEN" ]]; then
-            echo "Publish credentials are unconfigured. Replay completed."
-            exit 0
+            echo "Missing WESTMARCH_V2_VERIFIER_SIGNING_KEY or OIDC/publish token on main push." >&2
+            exit 1
           fi
           shopt -s nullglob
           post() {

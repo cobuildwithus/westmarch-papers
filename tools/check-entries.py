@@ -185,6 +185,24 @@ def read_work_entry(directory):
         parent = ancestor.get("parent")
     if not (directory / "README.md").is_file():
         raise ValueError("Missing entry README.md")
+    frontier_slug = json.loads((root / "frontier.json").read_text(encoding="utf-8")).get("slug")
+    if frontier_slug == "papers" and entry.get("kind", "result") == "result":
+        if isinstance(entry.get("run"), dict) and "env" in entry["run"]:
+            raise ValueError("run.env is disallowed on the papers frontier; use the pinned sandbox image")
+        doi_targets = [
+            t[len("uri:doi:"):].strip().lower()
+            for t in (entry.get("targets") or [])
+            if isinstance(t, str) and t.lower().startswith("uri:doi:")
+        ]
+        locked_urls = {
+            urllib.parse.unquote(str(lk.get("canonicalId") or "")).strip().lower()
+            for lk in locks
+            if isinstance(lk, dict) and lk.get("archiveId") == "https"
+        }
+        for doi in doi_targets:
+            expected = f"https://westmarch.org/api/texts/{doi}"
+            if expected not in locked_urls:
+                raise ValueError(f"papers result targeting uri:doi:{doi} must pin {expected} in inputs.lock")
     return entry, locks
 
 
