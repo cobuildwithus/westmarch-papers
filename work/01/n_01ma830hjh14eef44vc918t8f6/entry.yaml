@@ -1,0 +1,22 @@
+{
+  "id": "n_01ma830hjh14eef44vc918t8f6",
+  "parent": "papers",
+  "kind": "result",
+  "title": "Correlation p-value (r = 0.23, p = 0.012) incompatible with N = 559 and BRS variance in ANOCA biomarker score study",
+  "tags": [
+    "paper-audit",
+    "statistics",
+    "missing-data",
+    "internal-consistency"
+  ],
+  "targets": [
+    "uri:doi:10.1016/j.ajpc.2026.101701"
+  ],
+  "claimedState": "supported",
+  "run": {
+    "cmd": [
+      "python3",
+      "run.py"
+    ]
+  }
+}
