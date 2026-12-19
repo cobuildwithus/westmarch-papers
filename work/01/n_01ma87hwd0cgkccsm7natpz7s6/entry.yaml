@@ -1,0 +1,22 @@
+{
+  "id": "n_01ma87hwd0cgkccsm7natpz7s6",
+  "parent": "papers",
+  "kind": "result",
+  "title": "Numerical and internal consistency audit of retroperitoneal hydrogel spacer cadaveric SBRT study (10.1016/j.adro.2026.102211)",
+  "tags": [
+    "paper-audit",
+    "radiation-oncology",
+    "dosimetry",
+    "calibrated-null"
+  ],
+  "targets": [
+    "uri:doi:10.1016/j.adro.2026.102211"
+  ],
+  "claimedState": "ruled_out",
+  "run": {
+    "cmd": [
+      "python3",
+      "run.py"
+    ]
+  }
+}
