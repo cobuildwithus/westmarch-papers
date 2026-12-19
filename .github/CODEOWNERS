@@ -1,2 +1,3 @@
 /.github/workflows/ @frontier-maintainers
 /.github/CODEOWNERS @frontier-maintainers
+/tools/ @frontier-maintainers
