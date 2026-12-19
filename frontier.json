@@ -1,0 +1,15 @@
+{
+  "slug": "papers",
+  "nodeId": "papers",
+  "title": "Audit Scientific Papers",
+  "shortLabel": "Papers",
+  "question": "Which reported claims, calculations, and statistics in open scientific papers hold up under independent code replay and blind review, and which contain reproducible errors?",
+  "tags": [
+    "meta-science",
+    "peer-review",
+    "reproducibility",
+    "statistics"
+  ],
+  "repoUrl": "https://github.com/cobuildwithus/westmarch-papers",
+  "benchmarkToolsSha": null
+}

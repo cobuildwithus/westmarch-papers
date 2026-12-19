@@ -1,0 +1,96 @@
+name: Verify entries
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  certificates:
+    runs-on: ubuntu-latest
+    env:
+      WESTMARCH_SANDBOX_IMAGE: westmarch-science:ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: frontier
+          fetch-depth: 0
+          persist-credentials: false
+      # Replay programs run only in Docker.
+      - name: Check program digests
+        working-directory: frontier
+        run: |
+          sha256sum --check <<'PINS'
+          72a9ea489c52eceb71256959eac60792464ae46f011f50b0c48d3e0be2a65e9f  tools/check-entries.py
+          c17e4f22603e003c064b0eb6a724bfb85d2b062692577b4fce3614900135f5ef  tools/sign-verdict.mjs
+          PINS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: "python3 -m pip install --only-binary=:all: PyYAML==6.0.2"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: docker build -t "$WESTMARCH_SANDBOX_IMAGE" - < frontier/tools/Dockerfile
+      - working-directory: frontier
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_REF" =~ ^0+$ ]]; then
+            python3 -I tools/check-entries.py --jobs-dir "$RUNNER_TEMP/jobs"
+          else
+            python3 -I tools/check-entries.py --changed-only --base-ref "$BASE_REF" --jobs-dir "$RUNNER_TEMP/jobs"
+          fi
+      - if: github.event_name == 'pull_request'
+        name: Require passing offline replay on PRs
+        run: |
+          python3 - "$RUNNER_TEMP/jobs" <<'PY'
+          import glob, json, os, sys
+          failed = []
+          for path in sorted(glob.glob(os.path.join(sys.argv[1], "*.json"))):
+              data = json.load(open(path, encoding="utf-8"))
+              verdict = data.get("verdict") or {}
+              if verdict.get("outcome") != "pass":
+                  failed.append((os.path.basename(path), verdict.get("outcome"), verdict.get("summary")))
+          if failed:
+              for name, outcome, summary in failed:
+                  print(f"Replay failed for {name}: outcome={outcome} — {summary}", file=sys.stderr)
+              raise SystemExit(1)
+          PY
+      - if: github.event_name == 'push'
+        working-directory: frontier
+        env:
+          WESTMARCH_V2_VERIFIER_SIGNING_KEY: ${{ secrets.WESTMARCH_V2_VERIFIER_SIGNING_KEY }}
+          WESTMARCH_TREE_PUBLISH_TOKEN: ${{ secrets.WESTMARCH_TREE_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          PUBLISH_AUTH_TOKEN="$WESTMARCH_TREE_PUBLISH_TOKEN"
+          if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" && -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            OIDC_JSON=$(curl -fsSL -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://westmarch.org" || true)
+            OIDC_JWT=$(node -e 'try{process.stdout.write(JSON.parse(process.argv[1]).value||"")}catch{}' "$OIDC_JSON")
+            if [[ -n "$OIDC_JWT" ]]; then
+              PUBLISH_AUTH_TOKEN="$OIDC_JWT"
+            fi
+          fi
+          if [[ -z "$WESTMARCH_V2_VERIFIER_SIGNING_KEY" || -z "$PUBLISH_AUTH_TOKEN" ]]; then
+            echo "Publish credentials are unconfigured. Replay completed."
+            exit 0
+          fi
+          shopt -s nullglob
+          post() {
+            curl --fail-with-body --silent --show-error --retry 3 \
+              -H "Authorization: Bearer $PUBLISH_AUTH_TOKEN" -H "Content-Type: application/json" \
+              --data-binary "@$2" "https://westmarch.org/api/v2/$1"
+            echo ""
+          }
+          python3 -I tools/check-entries.py --bundle > "$RUNNER_TEMP/frontier.json"
+          for job in "$RUNNER_TEMP"/jobs/*.json; do
+            node tools/sign-verdict.mjs "$job" > "$RUNNER_TEMP/receipt.json"
+            post receipts "$RUNNER_TEMP/receipt.json"
+          done
+          post tree/publish "$RUNNER_TEMP/frontier.json"
