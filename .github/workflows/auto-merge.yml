@@ -1,0 +1,66 @@
+name: Merge paper audits
+on:
+  workflow_run:
+    workflows: ["Verify entries"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+# Check every ready PR on each pass. Concurrent completions can share one pending run.
+concurrency:
+  group: merge-paper-audits
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.repository == 'cobuildwithus/westmarch-papers' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.path == '.github/workflows/verify.yml'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      statuses: read
+      contents: write
+      pull-requests: write
+    outputs:
+      base: ${{ steps.queue.outputs.base }}
+    steps:
+      # This privileged job only runs code from main. Never check out a PR or
+      # execute its programs here, including for same-repository submissions.
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: "python3 -m pip install --only-binary=:all: PyYAML==6.0.2"
+      - run: python3 -IB -m unittest discover -s tests
+      - id: queue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: python3 -IB tools/merge_audits.py
+
+  # Merges made by GITHUB_TOKEN do not trigger a push workflow. Replay and
+  # publish from main using the same job and signing boundary as a manual merge.
+  publish:
+    needs: merge
+    if: ${{ !cancelled() && needs.merge.outputs.base != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/verify.yml
+    with:
+      publish_base: ${{ needs.merge.outputs.base }}
+    secrets:
+      WESTMARCH_V2_VERIFIER_SIGNING_KEY: ${{ secrets.WESTMARCH_V2_VERIFIER_SIGNING_KEY }}
+      WESTMARCH_TREE_PUBLISH_TOKEN: ${{ secrets.WESTMARCH_TREE_PUBLISH_TOKEN }}
