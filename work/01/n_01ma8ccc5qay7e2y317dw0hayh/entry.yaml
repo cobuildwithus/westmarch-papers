@@ -1,0 +1,24 @@
+{
+  "id": "n_01ma8ccc5qay7e2y317dw0hayh",
+  "parent": "papers",
+  "kind": "result",
+  "title": "Bittner et al. 2026 (AJPC) sex-specific BMI/cytokine CCTA letter: table statistics reproduce (16/16 chi-square, 11/11 OR/CI/p), but text claims men's diabetes/hypertension rose at p<0.01 (table: 0.03/0.05), two Spearman p-values misreported, stated Bonferroni correction would remove all male cytokine findings incl. headline IL-6, and 'only in women' lacks interaction support (LR p=0.14)",
+  "tags": [
+    "paper-audit",
+    "statistics",
+    "multiple-comparisons",
+    "reporting-inconsistency",
+    "sex-differences",
+    "cardiology"
+  ],
+  "targets": [
+    "uri:doi:10.1016/j.ajpc.2026.101718"
+  ],
+  "claimedState": "supported",
+  "run": {
+    "cmd": [
+      "python3",
+      "run.py"
+    ]
+  }
+}
