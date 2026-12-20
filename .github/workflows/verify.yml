@@ -3,6 +3,17 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    inputs:
+      publish_base:
+        required: true
+        type: string
+    secrets:
+      WESTMARCH_V2_VERIFIER_SIGNING_KEY:
+        required: true
+      WESTMARCH_TREE_PUBLISH_TOKEN:
+        required: false
 permissions:
   contents: read
   id-token: write
@@ -17,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.publish_base && 'refs/heads/main' || '' }}
           path: frontier
           fetch-depth: 0
           persist-credentials: false
@@ -39,7 +51,7 @@ jobs:
       - run: docker build -t "$WESTMARCH_SANDBOX_IMAGE" - < frontier/tools/Dockerfile
       - working-directory: frontier
         env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ inputs.publish_base || github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ "$BASE_REF" =~ ^0+$ ]]; then
             python3 -I tools/check-entries.py --jobs-dir "$RUNNER_TEMP/jobs"
@@ -62,7 +74,7 @@ jobs:
                   print(f"Replay failed for {name}: outcome={outcome} — {summary}", file=sys.stderr)
               raise SystemExit(1)
           PY
-      - if: github.event_name == 'push'
+      - if: github.event_name == 'push' || (inputs.publish_base != '' && github.ref == 'refs/heads/main')
         working-directory: frontier
         env:
           WESTMARCH_V2_VERIFIER_SIGNING_KEY: ${{ secrets.WESTMARCH_V2_VERIFIER_SIGNING_KEY }}
