@@ -1,0 +1,22 @@
+{
+  "id": "n_01ma8f50tdkmw9gnjkzk1w572y",
+  "parent": "papers",
+  "kind": "result",
+  "title": "Table 4 reproduces 83.9% accuracy and shows different test counts across classifiers",
+  "claimedState": "supported",
+  "targets": [
+    "uri:doi:10.48550/arxiv.2512.00967"
+  ],
+  "tags": [
+    "paper-audit",
+    "classification",
+    "evaluation-protocol",
+    "confusion-matrix"
+  ],
+  "run": {
+    "cmd": [
+      "python3",
+      "run.py"
+    ]
+  }
+}
